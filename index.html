@@ -1,0 +1,1444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>AttendX — Smart Attendance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg:        #080b08;
+  --bg2:       #0e120e;
+  --bg3:       #141a14;
+  --border:    rgba(74,222,128,0.12);
+  --border2:   rgba(74,222,128,0.28);
+  --green:     #4ade80;
+  --green-dim: rgba(74,222,128,0.08);
+  --red:       #f87171;
+  --red-dim:   rgba(248,113,113,0.1);
+  --yellow:    #fbbf24;
+  --yellow-dim:rgba(251,191,36,0.1);
+  --blue:      #60a5fa;
+  --orange:    #fb923c;
+  --text:      #e2f0e2;
+  --text2:     #7a9a7a;
+  --text3:     #4a6a4a;
+  --mono:      'JetBrains Mono', monospace;
+  --sans:      'Space Grotesk', sans-serif;
+  --radius:    10px;
+  --trans:     0.18s ease;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{font-size:16px}
+body{font-family:var(--sans);background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body::before{content:'';position:fixed;inset:0;z-index:9999;pointer-events:none;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,0,0,0.03) 2px,rgba(0,0,0,0.03) 4px)}
+.grid-bg{position:fixed;inset:0;z-index:0;pointer-events:none;background-image:linear-gradient(rgba(74,222,128,0.04) 1px,transparent 1px),linear-gradient(90deg,rgba(74,222,128,0.04) 1px,transparent 1px);background-size:32px 32px;animation:gridDrift 30s linear infinite}
+@keyframes gridDrift{0%{background-position:0 0}100%{background-position:32px 32px}}
+.glow-blob{position:fixed;border-radius:50%;pointer-events:none;z-index:0;filter:blur(80px);opacity:0.12}
+.glow-blob.g1{width:400px;height:400px;background:var(--green);top:-100px;right:-100px;animation:blobFloat 8s ease-in-out infinite}
+.glow-blob.g2{width:300px;height:300px;background:var(--green);bottom:-80px;left:-80px;animation:blobFloat 12s ease-in-out infinite reverse}
+@keyframes blobFloat{0%,100%{transform:translate(0,0) scale(1)}50%{transform:translate(20px,-20px) scale(1.05)}}
+
+/* Pages */
+.page{display:none;min-height:100vh;position:relative;z-index:1}
+.page.active{display:flex;flex-direction:column}
+
+/* Setup shell */
+#setupPage{align-items:center;justify-content:center;padding:40px 20px}
+.setup-shell{width:100%;max-width:600px;background:var(--bg2);border:1px solid var(--border2);border-radius:16px;overflow:hidden;box-shadow:0 0 60px rgba(74,222,128,0.06),0 24px 48px rgba(0,0,0,0.5)}
+.setup-topbar{background:var(--bg3);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;gap:10px}
+.topbar-dots{display:flex;gap:6px}
+.topbar-dots span{width:10px;height:10px;border-radius:50%}
+.topbar-dots span:nth-child(1){background:#f87171}
+.topbar-dots span:nth-child(2){background:#fbbf24}
+.topbar-dots span:nth-child(3){background:#4ade80}
+.topbar-title{font-family:var(--mono);font-size:0.78rem;color:var(--text2);margin-left:8px}
+.setup-body{padding:36px}
+.brand{display:flex;align-items:center;gap:12px;margin-bottom:32px}
+.brand-mark{width:44px;height:44px;background:var(--green-dim);border:1px solid var(--border2);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;font-size:1.3rem}
+.brand-text h1{font-size:1.4rem;font-weight:700;letter-spacing:-0.04em;color:var(--green)}
+.brand-text p{font-size:0.8rem;color:var(--text2);margin-top:2px}
+.tabs{display:flex;gap:4px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:4px;margin-bottom:28px}
+.tab-btn{flex:1;padding:9px;font-family:var(--sans);font-size:0.82rem;font-weight:600;color:var(--text2);background:none;border:none;border-radius:7px;cursor:pointer;transition:all var(--trans)}
+.tab-btn.active{background:var(--green);color:#080b08}
+.field{margin-bottom:18px}
+.field label{display:block;font-size:0.72rem;font-weight:600;color:var(--text2);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:7px}
+.field-wrap{position:relative}
+.field-wrap input,.field-wrap select{width:100%;padding:12px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-family:var(--mono);font-size:0.85rem;outline:none;transition:border-color var(--trans)}
+.field-wrap input:focus,.field-wrap select:focus{border-color:var(--green);box-shadow:0 0 0 3px rgba(74,222,128,0.08)}
+.field-wrap input::placeholder{color:var(--text3)}
+.field-hint{font-size:0.73rem;color:var(--text3);margin-top:5px}
+.field-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* Buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 24px;border:none;border-radius:var(--radius);font-family:var(--sans);font-size:0.9rem;font-weight:700;cursor:pointer;transition:all var(--trans);width:100%}
+.btn-green{background:var(--green);color:#080b08}
+.btn-green:hover:not(:disabled){background:#6ee7a0;transform:translateY(-1px);box-shadow:0 4px 20px rgba(74,222,128,0.3)}
+.btn-red{background:var(--red);color:#fff}
+.btn-red:hover:not(:disabled){background:#fc8181;transform:translateY(-1px);box-shadow:0 4px 20px rgba(248,113,113,0.3)}
+.btn-ghost{background:var(--bg3);color:var(--text2);border:1px solid var(--border)}
+.btn-ghost:hover{border-color:var(--border2);color:var(--text)}
+.btn:disabled{opacity:0.45;cursor:not-allowed;transform:none!important}
+.btn-sm{padding:8px 16px;font-size:0.8rem;width:auto}
+
+/* Alerts */
+.alert{padding:11px 14px;border-radius:var(--radius);font-size:0.82rem;margin-bottom:16px;border:1px solid;display:none;animation:fadeUp 0.25s ease}
+.alert.show{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.alert-e{background:var(--red-dim);border-color:var(--red);color:var(--red)}
+.alert-s{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.alert-w{background:var(--yellow-dim);border-color:var(--yellow);color:var(--yellow)}
+.divider{display:flex;align-items:center;gap:12px;margin:20px 0;color:var(--text3);font-size:0.78rem}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border)}
+
+/* Navbar */
+.navbar{height:58px;position:sticky;top:0;z-index:50;background:rgba(8,11,8,0.92);border-bottom:1px solid var(--border);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:space-between;padding:0 28px}
+.nav-brand{display:flex;align-items:center;gap:10px;font-size:1.05rem;font-weight:700;color:var(--green)}
+.nav-user{display:flex;align-items:center;gap:12px}
+.nav-emp{font-family:var(--mono);font-size:0.8rem;color:var(--text2)}
+.nav-btn{padding:6px 14px;border-radius:6px;font-family:var(--sans);font-size:0.8rem;font-weight:600;cursor:pointer;transition:all var(--trans);background:none;border:1px solid var(--border);color:var(--text2)}
+.nav-btn:hover{border-color:var(--red);color:var(--red)}
+
+/* Attendance layout */
+#attendancePage{flex-direction:column}
+.att-layout{flex:1;display:grid;grid-template-columns:290px 1fr;max-width:1200px;width:100%;margin:0 auto;padding:28px;gap:24px}
+.status-col{display:flex;flex-direction:column;gap:14px}
+.stat-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:16px 18px;transition:border-color var(--trans)}
+.stat-card:hover{border-color:var(--border2)}
+.stat-label{font-family:var(--mono);font-size:0.65rem;color:var(--text3);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:6px}
+.stat-val{font-family:var(--mono);font-size:1rem;color:var(--text)}
+.stat-indicator{display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--text3);flex-shrink:0;transition:background var(--trans)}
+.dot.green{background:var(--green);box-shadow:0 0 8px var(--green)}
+.dot.red{background:var(--red);box-shadow:0 0 8px var(--red)}
+.dot.pulse{animation:pulse 1.4s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.3}}
+
+/* Times card */
+.times-inner{background:var(--bg3);border-radius:7px;padding:10px 12px;margin-top:8px}
+.times-row{display:flex;justify-content:space-between;align-items:center;padding:4px 0;border-bottom:1px solid rgba(74,222,128,0.07)}
+.times-row:last-child{border-bottom:none}
+.times-lbl{font-family:var(--mono);font-size:0.68rem;color:var(--text3)}
+.times-val{font-family:var(--mono);font-size:0.82rem;font-weight:600}
+.tv-in{color:var(--green)}
+.tv-out{color:var(--red)}
+.tv-dur{color:var(--blue)}
+
+.recent-list{margin-top:2px}
+.recent-list h3{font-size:0.72rem;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;margin-bottom:10px}
+.rec-item{padding:9px 12px;margin-bottom:6px;background:var(--bg3);border-radius:7px;font-size:0.8rem}
+.rec-item.ri{border-left:3px solid var(--green)}
+.rec-item.ro{border-left:3px solid var(--red)}
+.rec-item.rb{border-left:3px solid var(--blue)}
+.rec-date{color:var(--text3);font-size:0.72rem;font-family:var(--mono)}
+.rec-times{display:flex;gap:10px;margin-top:4px;flex-wrap:wrap}
+.rt{font-size:0.75rem;font-family:var(--mono)}
+.rt.in{color:var(--green)}
+.rt.out{color:var(--red)}
+.rt.dur{color:var(--blue)}
+
+/* Camera panel */
+.cam-panel{background:var(--bg2);border:1px solid var(--border);border-radius:16px;padding:32px;position:relative;overflow:hidden}
+.cam-header{margin-bottom:20px}
+.cam-header h2{font-size:1.5rem;font-weight:700;letter-spacing:-0.03em}
+.cam-header p{color:var(--text2);font-size:0.875rem;margin-top:4px}
+.mode-banner{display:flex;align-items:center;gap:10px;padding:10px 14px;border-radius:var(--radius);margin-bottom:18px;font-size:0.85rem;font-weight:600;border:1px solid}
+.mode-banner.ci{background:var(--green-dim);border-color:var(--green);color:var(--green)}
+.mode-banner.co{background:var(--red-dim);border-color:var(--red);color:var(--red)}
+.mode-banner.done{background:rgba(96,165,250,0.08);border-color:var(--blue);color:var(--blue)}
+
+/* Steps */
+.steps{display:flex;align-items:center;margin-bottom:20px}
+.step-item{display:flex;align-items:center;gap:8px;flex:1}
+.step-circle{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:0.72rem;font-weight:700;font-family:var(--mono);border:1px solid var(--border);color:var(--text3);transition:all var(--trans);flex-shrink:0}
+.step-item.active .step-circle{background:var(--green);color:#080b08;border-color:var(--green)}
+.step-item.done .step-circle{background:var(--green-dim);color:var(--green);border-color:var(--green)}
+.step-lbl{font-size:0.78rem;color:var(--text3)}
+.step-item.active .step-lbl,.step-item.done .step-lbl{color:var(--text)}
+.step-line{flex:1;height:1px;background:var(--border);max-width:60px}
+
+/* Camera view */
+.cam-wrap{position:relative;width:100%;aspect-ratio:4/3;max-height:340px;background:var(--bg3);border-radius:var(--radius);border:1px solid var(--border);overflow:hidden;margin-bottom:18px}
+#video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cam-placeholder{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:var(--text3);font-size:0.875rem}
+.cam-placeholder svg{opacity:0.4}
+.corners{position:absolute;inset:0;pointer-events:none}
+.corner{position:absolute;width:18px;height:18px;border-color:var(--green);border-style:solid;opacity:0.5}
+.corner.tl{top:8px;left:8px;border-width:2px 0 0 2px}
+.corner.tr{top:8px;right:8px;border-width:2px 2px 0 0}
+.corner.bl{bottom:8px;left:8px;border-width:0 0 2px 2px}
+.corner.br{bottom:8px;right:8px;border-width:0 2px 2px 0}
+.cam-actions{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* Camera live indicator */
+.cam-live-badge{display:none;position:absolute;top:12px;left:12px;background:rgba(248,113,113,0.85);color:#fff;font-family:var(--mono);font-size:0.72rem;font-weight:700;padding:3px 9px;border-radius:20px;gap:5px;align-items:center}
+.cam-live-badge.show{display:flex}
+.cam-live-dot{width:7px;height:7px;border-radius:50%;background:#fff;animation:pulse 1s infinite}
+
+/* Processing overlay */
+.proc-overlay{position:absolute;inset:0;z-index:20;background:rgba(8,11,8,0.88);backdrop-filter:blur(6px);display:none;flex-direction:column;align-items:center;justify-content:center;gap:14px;border-radius:16px}
+.proc-overlay.show{display:flex}
+.spinner{width:32px;height:32px;border-radius:50%;border:3px solid rgba(74,222,128,0.15);border-top-color:var(--green);animation:spin 0.75s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.proc-msg{font-family:var(--mono);font-size:0.82rem;color:var(--text2)}
+
+/* Modals */
+.modal-overlay{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,0.75);backdrop-filter:blur(8px);display:none;align-items:center;justify-content:center;padding:24px}
+.modal-overlay.show{display:flex}
+.modal-box{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;padding:44px 36px;text-align:center;max-width:440px;width:100%;box-shadow:0 0 60px rgba(74,222,128,0.1),0 24px 48px rgba(0,0,0,0.5);animation:popIn 0.35s cubic-bezier(0.34,1.56,0.64,1)}
+@keyframes popIn{from{transform:scale(0.8);opacity:0}to{transform:scale(1);opacity:1}}
+.modal-icon{font-size:3.5rem;margin-bottom:16px}
+.modal-box h2{font-size:1.5rem;letter-spacing:-0.03em;margin-bottom:8px}
+.modal-box p{color:var(--text2);font-size:0.875rem;margin-bottom:20px}
+.modal-details{background:var(--bg3);border-radius:var(--radius);padding:14px 16px;margin-bottom:22px;text-align:left;font-family:var(--mono);font-size:0.78rem;color:var(--text2)}
+.modal-details div{padding:4px 0;border-bottom:1px solid rgba(74,222,128,0.06)}
+.modal-details div:last-child{border-bottom:none}
+.modal-details strong{color:var(--green)}
+.modal-details strong.r{color:var(--red)}
+
+/* Config modal */
+.config-modal{position:fixed;inset:0;z-index:300;background:rgba(0,0,0,0.9);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:20px}
+.config-box{background:var(--bg2);border:1px solid var(--border2);border-radius:16px;width:100%;max-width:580px;overflow:hidden;box-shadow:0 0 80px rgba(74,222,128,0.08);animation:popIn 0.4s cubic-bezier(0.34,1.56,0.64,1)}
+.config-top{background:var(--bg3);border-bottom:1px solid var(--border);padding:16px 24px;display:flex;align-items:center;justify-content:space-between}
+.config-top h3{font-family:var(--mono);font-size:0.9rem;color:var(--green)}
+.config-top span{font-family:var(--mono);font-size:0.72rem;color:var(--text3)}
+.config-body{padding:28px;max-height:82vh;overflow-y:auto}
+.config-section{margin-bottom:24px}
+.config-section h4{font-family:var(--mono);font-size:0.72rem;color:var(--text2);letter-spacing:0.1em;text-transform:uppercase;margin-bottom:14px;padding-bottom:8px;border-bottom:1px solid var(--border)}
+
+/* Admin */
+#adminPage{flex-direction:column}
+.admin-body{flex:1;max-width:1400px;width:100%;margin:0 auto;padding:28px}
+.sum-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:22px}
+.sum-card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px;display:flex;align-items:center;gap:14px;transition:transform var(--trans),border-color var(--trans)}
+.sum-card:hover{transform:translateY(-2px);border-color:var(--border2)}
+.sum-icon{font-size:1.8rem}
+.sum-num{font-family:var(--mono);font-size:1.8rem;font-weight:700;letter-spacing:-0.04em}
+.sum-lbl{font-size:0.75rem;color:var(--text3);margin-top:2px}
+.sum-card.g .sum-num{color:var(--green)}.sum-card.g{border-color:rgba(74,222,128,0.18)}
+.sum-card.b .sum-num{color:var(--blue)}.sum-card.b{border-color:rgba(96,165,250,0.18)}
+.sum-card.r .sum-num{color:var(--red)}.sum-card.r{border-color:rgba(248,113,113,0.18)}
+.sum-card.y .sum-num{color:var(--yellow)}.sum-card.y{border-color:rgba(251,191,36,0.18)}
+.sum-card.or .sum-num{color:var(--orange)}.sum-card.or{border-color:rgba(251,146,60,0.18)}
+.filter-bar{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);padding:20px 24px;margin-bottom:16px}
+.filter-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;flex-wrap:wrap;gap:10px}
+.filter-top h2{font-size:1.1rem;font-weight:700}
+.filter-controls{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.filter-grp{display:flex;flex-direction:column;gap:5px}
+.filter-grp label{font-size:0.68rem;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase}
+.filter-grp input,.filter-grp select{background:var(--bg3);border:1px solid var(--border);border-radius:7px;color:var(--text);padding:8px 12px;font-family:var(--mono);font-size:0.8rem;outline:none;min-width:130px;transition:border-color var(--trans)}
+.filter-grp input:focus,.filter-grp select:focus{border-color:var(--green)}
+.table-wrap{background:var(--bg2);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;margin-bottom:16px}
+table{width:100%;border-collapse:collapse}
+thead{background:var(--bg3)}
+th{padding:13px 16px;text-align:left;font-size:0.68rem;font-weight:600;color:var(--text3);letter-spacing:0.08em;text-transform:uppercase;border-bottom:1px solid var(--border);cursor:pointer;white-space:nowrap;transition:color var(--trans)}
+th:hover{color:var(--green)}
+td{padding:12px 16px;font-size:0.8rem;color:var(--text2);border-bottom:1px solid rgba(74,222,128,0.04);font-family:var(--mono)}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:rgba(74,222,128,0.02)}
+td:first-child{color:var(--text);font-weight:600}
+td.n{font-family:var(--sans)}
+.badge{display:inline-flex;align-items:center;gap:5px;padding:3px 10px;border-radius:20px;font-size:0.72rem;font-weight:700}
+.bp{background:rgba(74,222,128,0.12);color:var(--green);border:1px solid rgba(74,222,128,0.2)}
+.bc{background:rgba(96,165,250,0.12);color:var(--blue);border:1px solid rgba(96,165,250,0.2)}
+.tg{color:var(--green)}
+.tr2{color:var(--red)}
+.tb{color:var(--blue);font-size:0.72rem}
+.icon-btn{background:none;border:1px solid var(--border);border-radius:6px;color:var(--text3);padding:4px 9px;cursor:pointer;font-size:0.75rem;font-family:var(--mono);transition:all var(--trans)}
+.icon-btn:hover{border-color:var(--blue);color:var(--blue)}
+.icon-btn.del:hover{border-color:var(--red);color:var(--red)}
+.tbl-loader{display:flex;flex-direction:column;align-items:center;gap:12px;padding:50px}
+.empty-state{text-align:center;padding:50px;color:var(--text3);font-size:0.875rem}
+.pagination{display:flex;justify-content:center;gap:6px;padding-bottom:8px}
+.pg-btn{width:34px;height:34px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;background:var(--bg2);border:1px solid var(--border);color:var(--text2);cursor:pointer;font-size:0.82rem;font-family:var(--mono);transition:all var(--trans)}
+.pg-btn:hover{border-color:var(--green);color:var(--green)}
+.pg-btn.active{background:var(--green);color:#080b08;border-color:var(--green);font-weight:700}
+
+/* Responsive */
+@media(max-width:1100px){.sum-grid{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:900px){.att-layout{grid-template-columns:1fr}.status-col{display:grid;grid-template-columns:1fr 1fr}.recent-list{grid-column:span 2}.sum-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){.att-layout,.admin-body{padding:16px}.cam-actions{grid-template-columns:1fr}.filter-controls{flex-direction:column}.setup-body{padding:24px}.navbar{padding:0 16px}.sum-grid{grid-template-columns:1fr 1fr}.status-col{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+
+<div class="grid-bg"></div>
+<div class="glow-blob g1"></div>
+<div class="glow-blob g2"></div>
+
+<!-- ══ CONFIG MODAL ══════════════════════════════ -->
+<div class="config-modal" id="configModal">
+  <div class="config-box">
+    <div class="config-top">
+      <h3>⚙ AttendX Configuration</h3>
+      <span>One-time setup</span>
+    </div>
+    <div class="config-body">
+      <div id="configAlert" class="alert"></div>
+      <div class="config-section">
+        <h4>🔗 Google Apps Script URL</h4>
+        <div class="field">
+          <label>Apps Script Web App URL</label>
+          <div class="field-wrap">
+            <input type="url" id="cfgScriptUrl" placeholder="https://script.google.com/macros/s/.../exec"/>
+          </div>
+          <div class="field-hint">Deploy Apps Script → Web App → copy URL. <a href="#" onclick="showGuide(event)" style="color:var(--green)">Setup guide &amp; download →</a></div>
+        </div>
+      </div>
+      <div class="config-section">
+        <h4>📍 Office Location (GPS)</h4>
+        <div class="field-row">
+          <div class="field">
+            <label>Office Latitude</label>
+            <div class="field-wrap"><input type="number" id="cfgLat" step="0.0001" placeholder="e.g. 12.9716"/></div>
+          </div>
+          <div class="field">
+            <label>Office Longitude</label>
+            <div class="field-wrap"><input type="number" id="cfgLng" step="0.0001" placeholder="e.g. 77.5946"/></div>
+          </div>
+        </div>
+        <div class="field">
+          <label>Allowed Radius (meters)</label>
+          <div class="field-wrap"><input type="number" id="cfgRadius" value="200" min="10" max="5000"/></div>
+          <div class="field-hint">Employees must be within this distance. Use 500+ if GPS is inaccurate.</div>
+        </div>
+      </div>
+      <div class="config-section">
+        <h4>🔐 Admin Key</h4>
+        <div class="field">
+          <label>Admin Secret Key</label>
+          <div class="field-wrap"><input type="password" id="cfgAdminKey" placeholder="Choose a strong key"/></div>
+          <div class="field-hint">Must match ADMIN_SECRET in your Apps Script.</div>
+        </div>
+      </div>
+      <button class="btn btn-green" onclick="saveConfig()">💾 Save &amp; Launch AttendX</button>
+      <div class="divider">or</div>
+      <button class="btn btn-ghost" onclick="showGuide(event)">📋 View Guide &amp; Download Apps Script</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ GUIDE MODAL ═══════════════════════════════ -->
+<div class="modal-overlay" id="guideModal">
+  <div class="modal-box" style="max-width:640px;text-align:left;padding:32px;max-height:90vh;overflow-y:auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;">
+      <h2 style="font-size:1.2rem;">📋 Setup Guide</h2>
+      <button class="icon-btn" onclick="closeGuide()">✕ Close</button>
+    </div>
+    <div style="font-size:0.82rem;color:var(--text2);line-height:1.9;font-family:var(--mono);">
+      <div style="background:var(--bg3);padding:16px;border-radius:8px;border:1px solid var(--border);margin-bottom:12px;">
+        <strong style="color:var(--green);">Step 1 — Create Google Sheet</strong><br>
+        1. Go to <a href="https://sheets.new" target="_blank" style="color:var(--green)">sheets.new</a><br>
+        2. Create tab: <b>Attendance</b> (columns auto-created by setupSheets)<br>
+        3. Create tab: <b>Employees</b><br>
+        4. In Employees tab, add your employees manually (see below)
+      </div>
+      <div style="background:var(--bg3);padding:16px;border-radius:8px;border:1px solid var(--border);margin-bottom:12px;">
+        <strong style="color:var(--green);">Step 2 — Apps Script</strong><br>
+        1. Sheet → <b>Extensions → Apps Script</b><br>
+        2. Delete existing code → paste downloaded script<br>
+        3. Change ADMIN_SECRET on line 4<br>
+        4. Run <b>setupSheets()</b> once → Save<br>
+        5. <b>Deploy → New Deployment → Web App</b><br>
+        &nbsp;&nbsp;&nbsp;Execute as: Me | Access: Anyone<br>
+        6. Copy the URL → paste into AttendX config
+      </div>
+      <div style="background:var(--bg3);padding:16px;border-radius:8px;border:1px solid var(--border);margin-bottom:12px;">
+        <strong style="color:var(--green);">Employees Sheet format (A→F)</strong><br>
+        <code>Employee ID | Name | Email | Password | Role | Photo URL</code><br>
+        Example:<br>
+        <code>EMP001 | Alice | alice@co.com | pass123 | employee | </code><br>
+        <code>ADMIN01 | Admin | a@co.com | adminkey | admin | </code><br><br>
+        Role must be: <b>employee</b> or <b>admin</b> (lowercase)
+      </div>
+      <div style="background:var(--bg3);padding:16px;border-radius:8px;border:1px solid var(--border);margin-bottom:14px;">
+        <strong style="color:var(--green);">GitHub Pages hosting</strong><br>
+        1. New repo → upload this file as <b>index.html</b><br>
+        2. Settings → Pages → Branch: main → Save<br>
+        ⚠️ <b>HTTPS required</b> for camera &amp; GPS
+      </div>
+      <button class="btn btn-green btn-sm" onclick="downloadAppsScript()">⬇ Download Apps Script (.gs)</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ LOGIN PAGE ════════════════════════════════ -->
+<div class="page" id="loginPage">
+  <div style="flex:1;display:flex;align-items:center;justify-content:center;padding:40px 20px;position:relative;z-index:1;">
+    <div style="width:100%;max-width:420px;">
+      <div class="setup-shell">
+        <div class="setup-topbar">
+          <div class="topbar-dots"><span></span><span></span><span></span></div>
+          <span class="topbar-title">attendx-v4.html</span>
+        </div>
+        <div class="setup-body">
+          <div class="brand">
+            <div class="brand-mark">🎯</div>
+            <div class="brand-text">
+              <h1>AttendX</h1>
+              <p>Smart Attendance System v4</p>
+            </div>
+          </div>
+          <div class="tabs">
+            <button class="tab-btn active" onclick="switchTab('employee',this)">Employee</button>
+            <button class="tab-btn" onclick="switchTab('admin',this)">Admin</button>
+          </div>
+          <div id="loginAlert" class="alert"></div>
+          <div id="tabEmployee">
+            <div class="field">
+              <label>Employee ID</label>
+              <div class="field-wrap"><input type="text" id="empId" placeholder="e.g. EMP001" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+            </div>
+            <div class="field">
+              <label>Password</label>
+              <div class="field-wrap"><input type="password" id="empPass" placeholder="Your password" onkeydown="if(event.key==='Enter')doLogin()"/></div>
+            </div>
+            <button class="btn btn-green" onclick="doLogin()"><span id="loginBtnTxt">→ Sign In</span></button>
+          </div>
+          <div id="tabAdmin" style="display:none;">
+            <div class="field">
+              <label>Admin Secret Key</label>
+              <div class="field-wrap"><input type="password" id="adminKey" placeholder="Enter admin key" onkeydown="if(event.key==='Enter')doAdminLogin()"/></div>
+              <div class="field-hint">Must match ADMIN_SECRET in your Apps Script.</div>
+            </div>
+            <button class="btn btn-green" onclick="doAdminLogin()">→ Admin Access</button>
+          </div>
+          <div class="divider">system</div>
+          <button class="btn btn-ghost btn-sm" style="width:auto;margin:0 auto;display:flex;" onclick="openConfig()">⚙ Reconfigure</button>
+        </div>
+      </div>
+      <p style="text-align:center;color:var(--text3);font-size:0.75rem;margin-top:16px;font-family:var(--mono);">AttendX v4 — Google Sheets Powered</p>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ATTENDANCE PAGE ═══════════════════════════ -->
+<div class="page" id="attendancePage">
+  <nav class="navbar">
+    <div class="nav-brand"><span>🎯 AttendX</span></div>
+    <div class="nav-user">
+      <span class="nav-emp" id="navEmpName"></span>
+      <button class="nav-btn" onclick="doLogout()">Logout</button>
+    </div>
+  </nav>
+
+  <div class="att-layout">
+    <!-- Sidebar -->
+    <div class="status-col">
+      <div class="stat-card">
+        <div class="stat-label">Employee ID</div>
+        <div class="stat-val" id="sEmpId">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Date</div>
+        <div class="stat-val" id="sDate">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Current Time</div>
+        <div class="stat-val" id="sTime">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">Location</div>
+        <div class="stat-val stat-indicator">
+          <span class="dot pulse" id="locDot"></span>
+          <span id="locTxt">Detecting...</span>
+        </div>
+      </div>
+
+      <!-- Today's times -->
+      <div class="stat-card">
+        <div class="stat-label">Today's Attendance</div>
+        <div class="times-inner">
+          <div class="times-row">
+            <span class="times-lbl">▶ Login</span>
+            <span class="times-val tv-in" id="tdLogin">—</span>
+          </div>
+          <div class="times-row">
+            <span class="times-lbl">◀ Logout</span>
+            <span class="times-val tv-out" id="tdLogout">—</span>
+          </div>
+          <div class="times-row">
+            <span class="times-lbl">⏱ Duration</span>
+            <span class="times-val tv-dur" id="tdDuration">—</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-card recent-list">
+        <h3>Recent Records</h3>
+        <div id="recentRecords"><p style="color:var(--text3);font-size:0.8rem;">No records yet.</p></div>
+      </div>
+    </div>
+
+    <!-- Camera Panel -->
+    <div class="cam-panel">
+      <div class="cam-header">
+        <h2>Mark Attendance</h2>
+        <p>Camera captures your photo for the record</p>
+      </div>
+
+      <div class="mode-banner ci" id="modeBanner">
+        <span id="modeText">🟢 Check-In Mode — Ready to mark your arrival</span>
+      </div>
+
+      <div class="steps">
+        <div class="step-item active" id="st1"><div class="step-circle">1</div><span class="step-lbl">Location</span></div>
+        <div class="step-line"></div>
+        <div class="step-item" id="st2"><div class="step-circle">2</div><span class="step-lbl">Camera</span></div>
+        <div class="step-line"></div>
+        <div class="step-item" id="st3"><div class="step-circle">3</div><span class="step-lbl">Submit</span></div>
+      </div>
+
+      <div id="camAlert" class="alert"></div>
+
+      <div class="cam-wrap">
+        <video id="video" autoplay muted playsinline></video>
+        <div class="cam-live-badge" id="liveBadge">
+          <span class="cam-live-dot"></span> LIVE
+        </div>
+        <div class="cam-placeholder" id="camPlaceholder">
+          <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+            <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+            <circle cx="12" cy="13" r="4"/>
+          </svg>
+          <p>Camera preview will appear here</p>
+          <p style="font-size:0.75rem;color:var(--text3);margin-top:4px;">Click "Start Camera" below</p>
+        </div>
+        <div class="corners">
+          <span class="corner tl"></span><span class="corner tr"></span>
+          <span class="corner bl"></span><span class="corner br"></span>
+        </div>
+        <div class="proc-overlay" id="camProc">
+          <div class="spinner"></div>
+          <p class="proc-msg" id="camProcMsg">Please wait...</p>
+        </div>
+      </div>
+      <canvas id="captureCanvas" style="display:none;"></canvas>
+
+      <div class="cam-actions">
+        <button class="btn btn-ghost" id="startCamBtn" onclick="startCamera()">📷 Start Camera</button>
+        <button class="btn btn-green" id="markBtn" onclick="submitAttendance()" disabled>✅ Check In</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ══ ADMIN PAGE ════════════════════════════════ -->
+<div class="page" id="adminPage">
+  <nav class="navbar">
+    <div class="nav-brand">
+      <span>🎯 AttendX</span>
+      <span style="font-size:0.7rem;color:var(--text3);font-family:var(--mono);margin-left:4px;">ADMIN</span>
+    </div>
+    <div class="nav-user">
+      <span style="font-family:var(--mono);font-size:0.72rem;padding:3px 10px;background:rgba(74,222,128,0.1);border:1px solid var(--border2);border-radius:4px;color:var(--green);">ADMIN</span>
+      <button class="nav-btn" onclick="doLogout()">← Logout</button>
+    </div>
+  </nav>
+
+  <div class="admin-body">
+    <div class="sum-grid">
+      <div class="sum-card g"><div class="sum-icon">👥</div><div><div class="sum-num" id="sumEmps">—</div><div class="sum-lbl">Employees</div></div></div>
+      <div class="sum-card b"><div class="sum-icon">✅</div><div><div class="sum-num" id="sumPresent">—</div><div class="sum-lbl">Checked In Today</div></div></div>
+      <div class="sum-card r"><div class="sum-icon">🔴</div><div><div class="sum-num" id="sumOut">—</div><div class="sum-lbl">Checked Out</div></div></div>
+      <div class="sum-card y"><div class="sum-icon">📋</div><div><div class="sum-num" id="sumTotal">—</div><div class="sum-lbl">Total Records</div></div></div>
+      <div class="sum-card or"><div class="sum-icon">⏱</div><div><div class="sum-num" id="sumAvg">—</div><div class="sum-lbl">Avg Hours Today</div></div></div>
+    </div>
+
+    <div class="filter-bar">
+      <div class="filter-top">
+        <h2>Attendance Records</h2>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" onclick="clearFilters()">Clear</button>
+          <button class="btn btn-green btn-sm" onclick="exportCSV()">⬇ Export CSV</button>
+          <button class="btn btn-ghost btn-sm" onclick="loadAdminRecords()">↻ Refresh</button>
+        </div>
+      </div>
+      <div class="filter-controls">
+        <div class="filter-grp"><label>Date</label><input type="date" id="fDate" onchange="applyFilters()"/></div>
+        <div class="filter-grp"><label>Employee</label><input type="text" id="fEmp" placeholder="ID or Name" oninput="applyFilters()"/></div>
+        <div class="filter-grp">
+          <label>Status</label>
+          <select id="fStatus" onchange="applyFilters()">
+            <option value="">All</option>
+            <option value="Present">Present (In)</option>
+            <option value="Completed">Completed (Out)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <div class="table-wrap">
+      <div id="tblLoader" class="tbl-loader">
+        <div class="spinner"></div>
+        <p style="color:var(--text2);font-family:var(--mono);font-size:0.82rem;">Loading records...</p>
+      </div>
+      <table id="adminTable" style="display:none;">
+        <thead>
+          <tr>
+            <th onclick="sortBy('empId')">Emp ID ↕</th>
+            <th onclick="sortBy('name')">Name ↕</th>
+            <th onclick="sortBy('date')">Date ↕</th>
+            <th onclick="sortBy('loginTime')">Login ↕</th>
+            <th onclick="sortBy('logoutTime')">Logout ↕</th>
+            <th onclick="sortBy('duration')">Duration ↕</th>
+            <th>Status</th>
+            <th>Location</th>
+            <th>Del</th>
+          </tr>
+        </thead>
+        <tbody id="tblBody"></tbody>
+      </table>
+      <div id="tblEmpty" class="empty-state" style="display:none;">No records match the selected filters.</div>
+    </div>
+    <div class="pagination" id="pagination"></div>
+  </div>
+</div>
+
+<!-- ══ SUCCESS MODAL ════════════════════════════ -->
+<div class="modal-overlay" id="successModal">
+  <div class="modal-box">
+    <div class="modal-icon" id="successIcon">✅</div>
+    <h2 id="successTitle">Checked In!</h2>
+    <p id="successSub">Your attendance has been recorded.</p>
+    <div class="modal-details" id="successDetails"></div>
+    <button class="btn btn-green" onclick="closeSuccess()">Done</button>
+  </div>
+</div>
+
+<!-- ══ MAP MODAL ═════════════════════════════════ -->
+<div class="modal-overlay" id="mapModal">
+  <div class="modal-box" style="max-width:550px;">
+    <h2 style="margin-bottom:14px;font-size:1.2rem;">📍 Location</h2>
+    <div id="mapFrame" style="width:100%;height:280px;background:var(--bg3);border-radius:8px;overflow:hidden;margin-bottom:18px;"></div>
+    <button class="btn btn-ghost" onclick="document.getElementById('mapModal').classList.remove('show')">Close</button>
+  </div>
+</div>
+
+<script>
+/* ══ CONFIG ════════════════════════════════════════ */
+let CFG = { scriptUrl:"", officeLat:0, officeLng:0, radius:200, adminKey:"" };
+function loadCFG(){ try{ const s=localStorage.getItem("attendx_cfg4"); if(s) CFG={...CFG,...JSON.parse(s)}; }catch{} }
+function saveCFG(){ localStorage.setItem("attendx_cfg4", JSON.stringify(CFG)); }
+
+/* ══ STATE ═════════════════════════════════════════ */
+let session     = null;
+let userLat     = null, userLng = null;
+let locationOK  = false;
+let cameraOK    = false;   // true once camera stream is running
+let camStream   = null;
+let isCheckout  = false;
+let todayRecord = null;
+let allRecords  = [], filteredRecs = [];
+let sortKey="date", sortDir="desc", currentPage=1;
+const PAGE_SIZE = 15;
+
+/* ══ INIT ══════════════════════════════════════════ */
+document.addEventListener("DOMContentLoaded", () => {
+  loadCFG();
+  if (!CFG.scriptUrl) {
+    document.getElementById("configModal").style.display = "flex";
+  } else {
+    document.getElementById("configModal").style.display = "none";
+    showPage("loginPage");
+  }
+  const s = sessionStorage.getItem("attendx_s4");
+  if (s) {
+    try {
+      session = JSON.parse(s);
+      if (session.role === "admin") { showPage("adminPage"); loadAdminRecords(); }
+      else { showPage("attendancePage"); initAttendancePage(); }
+    } catch { showPage("loginPage"); }
+  }
+  setInterval(updateClock, 1000);
+  updateClock();
+});
+
+/* ══ CONFIG ════════════════════════════════════════ */
+function saveConfig() {
+  const url    = document.getElementById("cfgScriptUrl").value.trim();
+  const lat    = parseFloat(document.getElementById("cfgLat").value);
+  const lng    = parseFloat(document.getElementById("cfgLng").value);
+  const radius = parseInt(document.getElementById("cfgRadius").value) || 200;
+  const aKey   = document.getElementById("cfgAdminKey").value.trim();
+  if (!url || !url.startsWith("https://script.google.com")) {
+    showAlert("configAlert","Please enter a valid Apps Script Web App URL.","alert-e"); return;
+  }
+  if (!lat || !lng) { showAlert("configAlert","Please enter office GPS coordinates.","alert-e"); return; }
+  if (!aKey) { showAlert("configAlert","Please set an Admin Secret Key.","alert-e"); return; }
+  CFG = { scriptUrl:url, officeLat:lat, officeLng:lng, radius, adminKey:aKey };
+  saveCFG();
+  document.getElementById("configModal").style.display = "none";
+  showPage("loginPage");
+}
+
+function openConfig() {
+  document.getElementById("cfgScriptUrl").value = CFG.scriptUrl || "";
+  document.getElementById("cfgLat").value       = CFG.officeLat || "";
+  document.getElementById("cfgLng").value       = CFG.officeLng || "";
+  document.getElementById("cfgRadius").value    = CFG.radius || 200;
+  document.getElementById("cfgAdminKey").value  = CFG.adminKey || "";
+  document.getElementById("configModal").style.display = "flex";
+}
+
+function showGuide(e){ if(e)e.preventDefault(); document.getElementById("guideModal").classList.add("show"); }
+function closeGuide(){ document.getElementById("guideModal").classList.remove("show"); }
+
+/* ══ APPS SCRIPT CODE ══════════════════════════════ */
+function downloadAppsScript() {
+  const blob = new Blob([getGAS()], {type:"text/plain"});
+  const a = document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="AttendX_AppsScript_v4.gs"; a.click();
+}
+
+function getGAS() {
+return `// AttendX v4 — Google Apps Script
+// Sheet columns:
+//   Attendance: A=EmpID B=Name C=Date D=LoginTime E=LogoutTime F=Status G=Duration(mins) H=Lat I=Lng J=RowId
+//   Employees:  A=EmpID B=Name C=Email D=Password E=Role F=PhotoURL
+
+const ATTENDANCE_SHEET = "Attendance";
+const EMPLOYEES_SHEET  = "Employees";
+const ADMIN_SECRET     = "your_admin_secret_here"; // ← CHANGE THIS
+
+function doGet(e) {
+  const a = e.parameter.action || "";
+  try {
+    if (a === "getAttendance")         return handleGetAll(e);
+    if (a === "getEmployeeAttendance") return handleGetEmp(e);
+    if (a === "getTodayRecord")        return handleGetToday(e);
+    return json({ success:false, message:"Unknown GET action: "+a });
+  } catch(err) { return json({ success:false, message:err.message }); }
+}
+
+function doPost(e) {
+  let b = {};
+  try { b = JSON.parse(e.postData.contents); } catch(err) {
+    return json({ success:false, message:"Invalid JSON: "+err.message });
+  }
+  const a = b.action || "";
+  try {
+    if (a === "login")        return handleLogin(b);
+    if (a === "checkIn")      return handleCheckIn(b);
+    if (a === "checkOut")     return handleCheckOut(b);
+    if (a === "deleteRecord") return handleDelete(b);
+    return json({ success:false, message:"Unknown POST action: "+a });
+  } catch(err) { return json({ success:false, message:err.message }); }
+}
+
+function json(d) {
+  return ContentService.createTextOutput(JSON.stringify(d))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+function handleLogin(b) {
+  const empId    = (b.employeeId || "").toString().toUpperCase();
+  const password = (b.password   || "").toString();
+  if (!empId || !password) return json({ success:false, message:"Employee ID and password are required" });
+
+  const ss   = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = ss.getSheetByName(EMPLOYEES_SHEET).getDataRange().getValues();
+
+  for (let i = 1; i < rows.length; i++) {
+    const id   = (rows[i][0] || "").toString().toUpperCase();
+    const name = (rows[i][1] || "").toString();
+    const email= (rows[i][2] || "").toString();
+    const pwd  = (rows[i][3] || "").toString();
+    const role = (rows[i][4] || "employee").toString().toLowerCase();
+    const photo= (rows[i][5] || "").toString();
+
+    if (id === empId) {
+      if (pwd !== password) return json({ success:false, message:"Incorrect password" });
+      return json({ success:true, employee:{ id, name, email, role, photoUrl:photo } });
+    }
+  }
+  return json({ success:false, message:"Employee not found. Check Employee ID." });
+}
+
+function handleCheckIn(b) {
+  const empId     = (b.employeeId || "").toString().toUpperCase();
+  const name      = (b.name       || "").toString();
+  const date      = (b.date       || "").toString();
+  const loginTime = (b.loginTime  || "").toString();
+  const lat       = (b.latitude   !== undefined) ? b.latitude.toString()  : "";
+  const lng       = (b.longitude  !== undefined) ? b.longitude.toString() : "";
+
+  if (!empId || !date || !loginTime) {
+    return json({ success:false, message:"Missing: employeeId, date, or loginTime" });
+  }
+
+  const ss    = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(ATTENDANCE_SHEET);
+  const rows  = sheet.getDataRange().getValues();
+
+  // Check duplicate
+  for (let i = 1; i < rows.length; i++) {
+    const rId   = (rows[i][0] || "").toString().toUpperCase();
+    const rDate = (rows[i][2] || "").toString();
+    if (rId === empId && rDate === date) {
+      return json({ success:false, message:"Already checked in today", alreadyIn:true, rowId:rows[i][9], loginTime:rows[i][3] });
+    }
+  }
+
+  const rowId = empId + "_" + date + "_" + Date.now();
+  sheet.appendRow([empId, name, date, loginTime, "", "Present", "", lat, lng, rowId]);
+  return json({ success:true, message:"Checked in successfully", rowId, loginTime });
+}
+
+function handleCheckOut(b) {
+  const rowId      = (b.rowId      || "").toString();
+  const logoutTime = (b.logoutTime || "").toString();
+  const duration   = b.duration !== undefined ? b.duration : "";
+
+  if (!rowId)      return json({ success:false, message:"rowId is required" });
+  if (!logoutTime) return json({ success:false, message:"logoutTime is required" });
+
+  const ss    = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(ATTENDANCE_SHEET);
+  const rows  = sheet.getDataRange().getValues();
+
+  for (let i = 1; i < rows.length; i++) {
+    if ((rows[i][9] || "").toString() === rowId) {
+      sheet.getRange(i+1, 5).setValue(logoutTime);        // E = LogoutTime
+      sheet.getRange(i+1, 6).setValue("Completed");        // F = Status
+      sheet.getRange(i+1, 7).setValue(duration.toString()); // G = Duration
+      return json({ success:true, message:"Checked out successfully" });
+    }
+  }
+  return json({ success:false, message:"Record not found for rowId: "+rowId });
+}
+
+function handleGetToday(e) {
+  const empId = (e.parameter.empId || "").toString().toUpperCase();
+  const date  = (e.parameter.date  || "").toString();
+  if (!empId || !date) return json({ success:false, message:"empId and date required" });
+
+  const ss   = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = ss.getSheetByName(ATTENDANCE_SHEET).getDataRange().getValues();
+
+  for (let i = 1; i < rows.length; i++) {
+    const rId   = (rows[i][0] || "").toString().toUpperCase();
+    const rDate = (rows[i][2] || "").toString();
+    if (rId === empId && rDate === date) {
+      return json({ success:true, record:{
+        empId:rows[i][0], name:rows[i][1], date:rows[i][2],
+        loginTime:rows[i][3], logoutTime:rows[i][4], status:rows[i][5],
+        duration:rows[i][6], latitude:rows[i][7], longitude:rows[i][8], rowId:rows[i][9]
+      }});
+    }
+  }
+  return json({ success:true, record:null });
+}
+
+function handleGetAll(e) {
+  if ((e.parameter.adminKey||"") !== ADMIN_SECRET)
+    return json({ success:false, message:"Admin access denied" });
+
+  const ss   = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = ss.getSheetByName(ATTENDANCE_SHEET).getDataRange().getValues();
+  const out  = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    if (!rows[i][0]) continue;
+    out.unshift({
+      empId:rows[i][0], name:rows[i][1], date:rows[i][2],
+      loginTime:rows[i][3], logoutTime:rows[i][4], status:rows[i][5],
+      duration:rows[i][6]||"", latitude:parseFloat(rows[i][7])||null,
+      longitude:parseFloat(rows[i][8])||null, rowId:rows[i][9]
+    });
+  }
+  return json({ success:true, records:out });
+}
+
+function handleGetEmp(e) {
+  const empId = (e.parameter.empId || "").toString().toUpperCase();
+  const limit = parseInt(e.parameter.limit) || 30;
+  if (!empId) return json({ success:false, message:"empId required" });
+
+  const ss   = SpreadsheetApp.getActiveSpreadsheet();
+  const rows = ss.getSheetByName(ATTENDANCE_SHEET).getDataRange().getValues();
+  const out  = [];
+
+  for (let i = 1; i < rows.length; i++) {
+    if ((rows[i][0]||"").toString().toUpperCase() === empId) {
+      out.unshift({
+        empId:rows[i][0], name:rows[i][1], date:rows[i][2],
+        loginTime:rows[i][3], logoutTime:rows[i][4], status:rows[i][5],
+        duration:rows[i][6]||"", rowId:rows[i][9]
+      });
+    }
+  }
+  return json({ success:true, records:out.slice(0, limit) });
+}
+
+function handleDelete(b) {
+  if ((b.adminKey||"") !== ADMIN_SECRET)
+    return json({ success:false, message:"Admin access denied" });
+  const rowId = (b.rowId||"").toString();
+  if (!rowId) return json({ success:false, message:"rowId required" });
+
+  const ss    = SpreadsheetApp.getActiveSpreadsheet();
+  const sheet = ss.getSheetByName(ATTENDANCE_SHEET);
+  const rows  = sheet.getDataRange().getValues();
+  for (let i = 1; i < rows.length; i++) {
+    if ((rows[i][9]||"").toString() === rowId) {
+      sheet.deleteRow(i+1);
+      return json({ success:true });
+    }
+  }
+  return json({ success:false, message:"Row not found" });
+}
+
+// Run ONCE to create headers and a demo employee
+function setupSheets() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+
+  let att = ss.getSheetByName(ATTENDANCE_SHEET) || ss.insertSheet(ATTENDANCE_SHEET);
+  const attHeaders = [["Employee ID","Name","Date","Login Time","Logout Time","Status","Duration(mins)","Latitude","Longitude","Row ID"]];
+  att.getRange(1,1,1,10).setValues(attHeaders);
+  att.getRange(1,1,1,10).setFontWeight("bold").setBackground("#0e120e").setFontColor("#4ade80");
+
+  let emp = ss.getSheetByName(EMPLOYEES_SHEET) || ss.insertSheet(EMPLOYEES_SHEET);
+  const empHeaders = [["Employee ID","Name","Email","Password","Role","Photo URL"]];
+  emp.getRange(1,1,1,6).setValues(empHeaders);
+  emp.getRange(1,1,1,6).setFontWeight("bold").setBackground("#0e120e").setFontColor("#4ade80");
+
+  // Add a demo employee if sheet is empty
+  if (emp.getLastRow() < 2) {
+    emp.appendRow(["EMP001","Demo Employee","demo@company.com","password123","employee",""]);
+  }
+
+  SpreadsheetApp.getUi().alert("✅ AttendX v4 sheets ready!\\n\\nAdd employees to the Employees tab then redeploy the web app.");
+}`;
+}
+
+/* ══ PAGE ROUTING ══════════════════════════════════ */
+function showPage(id) {
+  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+  document.getElementById(id).classList.add("active");
+}
+function switchTab(tab, btn) {
+  document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+  btn.classList.add("active");
+  document.getElementById("tabEmployee").style.display = tab==="employee" ? "block":"none";
+  document.getElementById("tabAdmin").style.display    = tab==="admin"    ? "block":"none";
+}
+
+/* ══ LOGIN ═════════════════════════════════════════ */
+async function doLogin() {
+  const empId = document.getElementById("empId").value.trim().toUpperCase();
+  const pass  = document.getElementById("empPass").value;
+  if (!empId || !pass) { showAlert("loginAlert","Please fill in all fields.","alert-e"); return; }
+  const btn = document.getElementById("loginBtnTxt");
+  btn.textContent = "Signing in...";
+  try {
+    const data = await post({ action:"login", employeeId:empId, password:pass });
+    if (!data.success) {
+      showAlert("loginAlert", data.message || "Invalid credentials.", "alert-e");
+      btn.textContent = "→ Sign In"; return;
+    }
+    session = { ...data.employee };
+    sessionStorage.setItem("attendx_s4", JSON.stringify(session));
+    btn.textContent = "→ Sign In";
+    showPage("attendancePage");
+    initAttendancePage();
+  } catch(err) {
+    showAlert("loginAlert","Cannot reach server. Check Apps Script URL.","alert-e");
+    btn.textContent = "→ Sign In";
+  }
+}
+
+async function doAdminLogin() {
+  const key = document.getElementById("adminKey").value.trim();
+  if (!key) { showAlert("loginAlert","Enter the admin key.","alert-e"); return; }
+  if (key !== CFG.adminKey) { showAlert("loginAlert","Incorrect admin key.","alert-e"); return; }
+  session = { empId:"ADMIN", name:"Admin", role:"admin" };
+  sessionStorage.setItem("attendx_s4", JSON.stringify(session));
+  showPage("adminPage");
+  loadAdminRecords();
+}
+
+function doLogout() {
+  sessionStorage.removeItem("attendx_s4");
+  session=null; todayRecord=null; isCheckout=false;
+  locationOK=false; cameraOK=false;
+  stopCamera();
+  showPage("loginPage");
+}
+
+/* ══ INIT ATTENDANCE PAGE ══════════════════════════ */
+async function initAttendancePage() {
+  document.getElementById("navEmpName").textContent = session.name;
+  document.getElementById("sEmpId").textContent     = session.empId;
+  captureLocation();
+  await checkTodayStatus();
+  loadRecentRecords();
+}
+
+/* ══ CHECK TODAY STATUS ════════════════════════════ */
+async function checkTodayStatus() {
+  const today = isoDate();
+  try {
+    const url  = `${CFG.scriptUrl}?action=getTodayRecord&empId=${encodeURIComponent(session.empId)}&date=${today}`;
+    const data = await (await fetch(url)).json();
+
+    if (data.success && data.record) {
+      todayRecord = data.record;
+      document.getElementById("tdLogin").textContent    = todayRecord.loginTime   || "—";
+      document.getElementById("tdLogout").textContent   = todayRecord.logoutTime  || "—";
+      document.getElementById("tdDuration").textContent = todayRecord.duration ? todayRecord.duration + " min" : "—";
+
+      if (todayRecord.logoutTime) {
+        // Fully done for today
+        isCheckout = false;
+        setBanner("done","✅ Attendance complete for today — see you tomorrow!");
+        setMarkBtn("✅ Completed","btn-ghost",true);
+      } else {
+        // Checked in, needs check-out
+        isCheckout = true;
+        setBanner("co","🔴 Check-Out Mode — Mark your departure");
+        setMarkBtn("🔴 Check Out","btn-red",false);
+      }
+    } else {
+      isCheckout = false;
+      setBanner("ci","🟢 Check-In Mode — Mark your arrival");
+      setMarkBtn("✅ Check In","btn-green",false);
+    }
+  } catch(err) {
+    console.warn("getTodayRecord failed:", err);
+  }
+}
+
+function setBanner(cls, text) {
+  const b = document.getElementById("modeBanner");
+  b.className = "mode-banner " + cls;
+  document.getElementById("modeText").textContent = text;
+}
+
+function setMarkBtn(label, cls, disabled) {
+  const btn = document.getElementById("markBtn");
+  btn.textContent = label;
+  btn.className   = "btn " + cls;
+  btn.disabled    = disabled;
+}
+
+/* ══ CLOCK ══════════════════════════════════════════ */
+function updateClock() {
+  const now = new Date();
+  const d = document.getElementById("sDate");
+  const t = document.getElementById("sTime");
+  if (d) d.textContent = now.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"});
+  if (t) t.textContent = now.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+}
+function isoDate() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+
+/* ══ LOCATION ═══════════════════════════════════════ */
+function captureLocation() {
+  if (!navigator.geolocation) { setLoc("red","Not supported"); return; }
+  setLoc("pulse","Detecting...");
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      userLat = pos.coords.latitude; userLng = pos.coords.longitude;
+      const dist = haversine(userLat, userLng, CFG.officeLat, CFG.officeLng);
+      if (dist <= CFG.radius) {
+        locationOK = true; setLoc("green", `${Math.round(dist)}m ✓`); advanceStep(2);
+      } else {
+        locationOK = false; setLoc("red", `${Math.round(dist)}m — too far`);
+        showCamAlert(`❌ You are ${Math.round(dist)}m from the office. Must be within ${CFG.radius}m.`, "alert-e");
+      }
+      checkReady();
+    },
+    () => { setLoc("red","Access denied"); showCamAlert("❌ Location denied. Please allow location access.", "alert-e"); },
+    { timeout:12000, enableHighAccuracy:true }
+  );
+}
+function setLoc(cls, txt) {
+  document.getElementById("locDot").className = "dot " + cls;
+  document.getElementById("locTxt").textContent = txt;
+}
+
+/* ══ CAMERA — no face detection, just live preview ══ */
+async function startCamera() {
+  if (todayRecord && todayRecord.logoutTime) {
+    showCamAlert("✅ Attendance already complete for today.", "alert-s"); return;
+  }
+  const btn = document.getElementById("startCamBtn");
+  btn.disabled=true; btn.textContent="Starting...";
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video:{ width:{ideal:640}, height:{ideal:480}, facingMode:"user" }
+    });
+    const video = document.getElementById("video");
+    video.srcObject = camStream;
+    document.getElementById("camPlaceholder").style.display = "none";
+    document.getElementById("liveBadge").classList.add("show");
+    await new Promise(r => { video.onloadedmetadata = r; });
+    btn.textContent = "📷 Camera On"; btn.disabled = false;
+    cameraOK = true;
+    advanceStep(2);
+    checkReady();
+  } catch(err) {
+    btn.disabled=false; btn.textContent="📷 Start Camera";
+    if (err.name==="NotAllowedError") {
+      showCamAlert("❌ Camera denied. Please allow camera in browser settings.", "alert-e");
+    } else if (err.name==="NotFoundError") {
+      // No camera on device — still allow marking attendance
+      showCamAlert("⚠️ No camera found. You can still mark attendance.", "alert-w");
+      cameraOK = true; advanceStep(2); checkReady();
+    } else {
+      // Any other camera error — still allow attendance
+      showCamAlert(`⚠️ Camera unavailable (${err.message}). Proceeding without camera.`, "alert-w");
+      cameraOK = true; advanceStep(2); checkReady();
+    }
+  }
+}
+
+function stopCamera() {
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  const badge = document.getElementById("liveBadge");
+  if (badge) badge.classList.remove("show");
+}
+
+/* ══ READY CHECK ════════════════════════════════════ */
+function checkReady() {
+  // If today is already fully complete, keep button disabled
+  if (todayRecord && todayRecord.logoutTime) return;
+  const ready = locationOK && cameraOK;
+  document.getElementById("markBtn").disabled = !ready;
+  if (ready) advanceStep(3);
+}
+
+function advanceStep(n) {
+  for (let i=1;i<=3;i++) {
+    const el = document.getElementById(`st${i}`);
+    el.classList.remove("active","done");
+    if (i < n) el.classList.add("done");
+    if (i === n) el.classList.add("active");
+  }
+}
+
+/* ══ SUBMIT ATTENDANCE ══════════════════════════════ */
+async function submitAttendance() {
+  if (!locationOK) { showCamAlert("❌ Location not verified yet.", "alert-e"); return; }
+
+  document.getElementById("markBtn").disabled = true;
+  const now  = new Date();
+  const date = isoDate();
+  const time = now.toLocaleTimeString("en-IN",{hour:"2-digit",minute:"2-digit",second:"2-digit"});
+
+  if (isCheckout) {
+    /* ── CHECK OUT ── */
+    showCamProc("Recording check-out...");
+    try {
+      // Calculate duration in minutes from login time
+      let durationMins = 0;
+      if (todayRecord && todayRecord.loginTime) {
+        try {
+          const [h,m,s] = todayRecord.loginTime.split(":").map(Number);
+          const loginMs  = new Date().setHours(h, m, s||0, 0);
+          durationMins   = Math.round((now - loginMs) / 60000);
+          if (durationMins < 0) durationMins = 0;
+        } catch { durationMins = 0; }
+      }
+
+      const data = await post({
+        action:      "checkOut",
+        rowId:       todayRecord.rowId,
+        logoutTime:  time,
+        duration:    durationMins,
+      });
+      hideCamProc();
+
+      if (!data.success) {
+        showCamAlert(data.message || "Checkout failed. Please try again.", "alert-e");
+        document.getElementById("markBtn").disabled = false;
+        return;
+      }
+
+      // Update local state
+      todayRecord.logoutTime = time;
+      todayRecord.duration   = durationMins;
+      document.getElementById("tdLogout").textContent   = time;
+      document.getElementById("tdDuration").textContent = durationMins + " min";
+
+      // Success modal
+      document.getElementById("successIcon").textContent = "🔴";
+      document.getElementById("successTitle").textContent = "Checked Out!";
+      document.getElementById("successSub").textContent = `Goodbye, ${session.name}! See you tomorrow.`;
+      document.getElementById("successDetails").innerHTML = `
+        <div><strong>Emp ID:</strong> ${session.empId}</div>
+        <div><strong>Date:</strong> ${date}</div>
+        <div><strong>Login:</strong> ${todayRecord.loginTime}</div>
+        <div><strong class="r">Logout:</strong> ${time}</div>
+        <div><strong>Duration:</strong> ${durationMins} min (${(durationMins/60).toFixed(2)} hrs)</div>
+      `;
+      document.getElementById("successModal").classList.add("show");
+      loadRecentRecords();
+
+      setBanner("done","✅ Attendance complete for today — see you tomorrow!");
+      setMarkBtn("✅ Done for Today","btn-ghost",true);
+
+    } catch(err) {
+      hideCamProc();
+      showCamAlert("❌ Network error. Please check your connection.", "alert-e");
+      document.getElementById("markBtn").disabled = false;
+    }
+
+  } else {
+    /* ── CHECK IN ── */
+    showCamProc("Recording check-in...");
+    try {
+      const data = await post({
+        action:     "checkIn",
+        employeeId: session.empId,
+        name:       session.name,
+        date,
+        loginTime:  time,
+        latitude:   userLat,
+        longitude:  userLng,
+      });
+      hideCamProc();
+
+      if (!data.success && !data.alreadyIn) {
+        showCamAlert(data.message || "Check-in failed. Please try again.", "alert-e");
+        document.getElementById("markBtn").disabled = false;
+        return;
+      }
+
+      // Store today record
+      todayRecord = {
+        rowId:      data.rowId || (session.empId+"_"+date+"_0"),
+        loginTime:  time,
+        logoutTime: "",
+        status:     "Present",
+      };
+      document.getElementById("tdLogin").textContent    = time;
+      document.getElementById("tdLogout").textContent   = "—";
+      document.getElementById("tdDuration").textContent = "In progress...";
+
+      // Success modal
+      document.getElementById("successIcon").textContent = "✅";
+      document.getElementById("successTitle").textContent = "Checked In!";
+      document.getElementById("successSub").textContent = `Welcome, ${session.name}!`;
+      document.getElementById("successDetails").innerHTML = `
+        <div><strong>Emp ID:</strong> ${session.empId}</div>
+        <div><strong>Date:</strong> ${date}</div>
+        <div><strong>Login Time:</strong> ${time}</div>
+        <div><strong>Status:</strong> Present ✅</div>
+        <div><strong>Location:</strong> ${userLat?.toFixed(5)}, ${userLng?.toFixed(5)}</div>
+      `;
+      document.getElementById("successModal").classList.add("show");
+      loadRecentRecords();
+
+      // Switch to checkout mode
+      isCheckout = true;
+      setBanner("co","🔴 Check-Out Mode — Mark your departure when you leave");
+      setMarkBtn("🔴 Check Out","btn-red",false);
+
+    } catch(err) {
+      hideCamProc();
+      showCamAlert("❌ Network error. Please check your connection.", "alert-e");
+      document.getElementById("markBtn").disabled = false;
+    }
+  }
+}
+
+function closeSuccess() { document.getElementById("successModal").classList.remove("show"); }
+
+/* ══ RECENT RECORDS ════════════════════════════════ */
+async function loadRecentRecords() {
+  try {
+    const url  = `${CFG.scriptUrl}?action=getEmployeeAttendance&empId=${encodeURIComponent(session.empId)}&limit=7`;
+    const data = await (await fetch(url)).json();
+    const el   = document.getElementById("recentRecords");
+    if (!data.records?.length) {
+      el.innerHTML = `<p style="color:var(--text3);font-size:0.8rem;">No records yet.</p>`; return;
+    }
+    el.innerHTML = data.records.map(r => {
+      const cls  = r.logoutTime ? "rb" : "ri";
+      const dur  = r.duration ? `<span class="rt dur">${r.duration}m</span>` : "";
+      const tout = r.logoutTime
+        ? `<span class="rt out">◀ ${r.logoutTime}</span>`
+        : `<span class="rt" style="color:var(--yellow)">In progress...</span>`;
+      return `<div class="rec-item ${cls}">
+        <div class="rec-date">${r.date}</div>
+        <div class="rec-times">
+          <span class="rt in">▶ ${r.loginTime||"—"}</span>
+          ${tout} ${dur}
+        </div>
+      </div>`;
+    }).join("");
+  } catch(err) { console.warn("loadRecentRecords:", err); }
+}
+
+/* ══ ADMIN ══════════════════════════════════════════ */
+async function loadAdminRecords() {
+  document.getElementById("tblLoader").style.display  = "flex";
+  document.getElementById("adminTable").style.display = "none";
+  document.getElementById("tblEmpty").style.display   = "none";
+  try {
+    const url  = `${CFG.scriptUrl}?action=getAttendance&adminKey=${encodeURIComponent(CFG.adminKey)}`;
+    const data = await (await fetch(url)).json();
+    document.getElementById("tblLoader").style.display = "none";
+    if (!data.success) { alert("Admin error: " + data.message); return; }
+    allRecords   = data.records || [];
+    filteredRecs = [...allRecords];
+    renderSummary(); renderTable();
+  } catch(err) {
+    document.getElementById("tblLoader").innerHTML =
+      `<p style="color:var(--red);font-family:var(--mono);font-size:0.82rem;">Failed to load. Check Apps Script URL.</p>`;
+  }
+}
+
+function renderSummary() {
+  const today   = isoDate();
+  const todayR  = allRecords.filter(r => r.date === today);
+  const out     = todayR.filter(r => r.logoutTime);
+  const durs    = out.map(r => parseInt(r.duration)||0).filter(d => d>0);
+  const avg     = durs.length ? Math.round(durs.reduce((a,b)=>a+b,0)/durs.length) : 0;
+  document.getElementById("sumEmps").textContent    = [...new Set(allRecords.map(r=>r.empId))].length;
+  document.getElementById("sumPresent").textContent = todayR.length;
+  document.getElementById("sumOut").textContent     = out.length;
+  document.getElementById("sumTotal").textContent   = allRecords.length;
+  document.getElementById("sumAvg").textContent     = avg ? (avg/60).toFixed(1)+"h" : "—";
+}
+
+function applyFilters() {
+  const date   = document.getElementById("fDate").value;
+  const emp    = document.getElementById("fEmp").value.toLowerCase();
+  const status = document.getElementById("fStatus").value;
+  filteredRecs = allRecords.filter(r => {
+    if (date   && r.date !== date) return false;
+    if (emp    && !r.empId?.toLowerCase().includes(emp) && !r.name?.toLowerCase().includes(emp)) return false;
+    if (status && r.status !== status) return false;
+    return true;
+  });
+  currentPage=1; renderTable();
+}
+
+function clearFilters() {
+  document.getElementById("fDate").value="";
+  document.getElementById("fEmp").value="";
+  document.getElementById("fStatus").value="";
+  filteredRecs=[...allRecords]; currentPage=1; renderTable();
+}
+
+function sortBy(key) {
+  sortDir = (sortKey===key && sortDir==="asc") ? "desc" : "asc";
+  sortKey = key;
+  filteredRecs.sort((a,b) => {
+    let va=(a[key]||"").toString().toLowerCase(), vb=(b[key]||"").toString().toLowerCase();
+    return sortDir==="asc" ? va.localeCompare(vb) : vb.localeCompare(va);
+  });
+  renderTable();
+}
+
+function renderTable() {
+  const tbody = document.getElementById("tblBody");
+  const table = document.getElementById("adminTable");
+  const empty = document.getElementById("tblEmpty");
+
+  if (!filteredRecs.length) {
+    table.style.display="none"; empty.style.display="block";
+    document.getElementById("pagination").innerHTML=""; return;
+  }
+  table.style.display=""; empty.style.display="none";
+  const rows = filteredRecs.slice((currentPage-1)*PAGE_SIZE, currentPage*PAGE_SIZE);
+
+  tbody.innerHTML = rows.map(r => {
+    const dur = r.duration ? `<span class="tb">${r.duration}m&nbsp;(${(r.duration/60).toFixed(2)}h)</span>` : "—";
+    const badge = r.logoutTime
+      ? `<span class="badge bc">✅ Completed</span>`
+      : `<span class="badge bp">🟡 Present</span>`;
+    const logout = r.logoutTime
+      ? `<span class="tr2">${r.logoutTime}</span>`
+      : `<span style="color:var(--text3)">—</span>`;
+    return `<tr>
+      <td>${r.empId||"—"}</td>
+      <td class="n">${r.name||"—"}</td>
+      <td>${r.date||"—"}</td>
+      <td class="tg">${r.loginTime||"—"}</td>
+      <td>${logout}</td>
+      <td>${dur}</td>
+      <td>${badge}</td>
+      <td>${r.latitude&&r.longitude
+        ? `<button class="icon-btn" onclick="showMap(${r.latitude},${r.longitude})">📍</button>`
+        : "—"}</td>
+      <td><button class="icon-btn del" onclick="deleteRec('${r.rowId}')">🗑</button></td>
+    </tr>`;
+  }).join("");
+  renderPagination();
+}
+
+function renderPagination() {
+  const total = Math.ceil(filteredRecs.length/PAGE_SIZE);
+  const el    = document.getElementById("pagination");
+  if (total<=1) { el.innerHTML=""; return; }
+  el.innerHTML = Array.from({length:total},(_,i)=>
+    `<button class="pg-btn ${i+1===currentPage?"active":""}" onclick="goPage(${i+1})">${i+1}</button>`
+  ).join("");
+}
+function goPage(n) { currentPage=n; renderTable(); }
+
+async function deleteRec(rowId) {
+  if (!rowId || !confirm("Delete this record?")) return;
+  try {
+    const data = await post({ action:"deleteRecord", rowId, adminKey:CFG.adminKey });
+    if (data.success) {
+      allRecords   = allRecords.filter(r=>r.rowId!==rowId);
+      filteredRecs = filteredRecs.filter(r=>r.rowId!==rowId);
+      renderSummary(); renderTable();
+    } else alert("Delete failed: "+data.message);
+  } catch { alert("Network error."); }
+}
+
+function exportCSV() {
+  if (!filteredRecs.length) { alert("No records to export."); return; }
+  const hdr  = ["Employee ID","Name","Date","Login Time","Logout Time","Duration(mins)","Status","Latitude","Longitude"];
+  const rows = filteredRecs.map(r=>[r.empId,r.name,r.date,r.loginTime,r.logoutTime,r.duration,r.status,r.latitude,r.longitude]);
+  const csv  = [hdr,...rows].map(r=>r.map(v=>`"${v??""}""`).join(",")).join("\n");
+  const a    = document.createElement("a");
+  a.href     = URL.createObjectURL(new Blob([csv],{type:"text/csv"}));
+  a.download = `attendance_${isoDate()}.csv`; a.click();
+}
+
+function showMap(lat,lng) {
+  document.getElementById("mapFrame").innerHTML =
+    `<iframe src="https://www.google.com/maps?q=${lat},${lng}&z=17&output=embed" width="100%" height="100%" frameborder="0" allowfullscreen></iframe>`;
+  document.getElementById("mapModal").classList.add("show");
+}
+
+/* ══ API HELPER ═════════════════════════════════════ */
+async function post(body) {
+  const res = await fetch(CFG.scriptUrl, { method:"POST", body:JSON.stringify(body) });
+  if (!res.ok) throw new Error("HTTP "+res.status);
+  const text = await res.text();
+  try { return JSON.parse(text); }
+  catch(e) { throw new Error("Invalid JSON response: "+text.slice(0,200)); }
+}
+
+/* ══ HELPERS ════════════════════════════════════════ */
+function haversine(lat1,lng1,lat2,lng2) {
+  const R=6371000, r=x=>x*Math.PI/180;
+  const a=Math.sin(r(lat2-lat1)/2)**2+Math.cos(r(lat1))*Math.cos(r(lat2))*Math.sin(r(lng2-lng1)/2)**2;
+  return R*2*Math.atan2(Math.sqrt(a),Math.sqrt(1-a));
+}
+function showAlert(id,msg,cls) {
+  const el=document.getElementById(id);
+  el.className="alert "+cls+" show"; el.textContent=msg;
+  setTimeout(()=>el.classList.remove("show"),7000);
+}
+function showCamAlert(msg,cls) { showAlert("camAlert",msg,cls); }
+function showCamProc(msg) {
+  document.getElementById("camProcMsg").textContent=msg;
+  document.getElementById("camProc").classList.add("show");
+}
+function hideCamProc() { document.getElementById("camProc").classList.remove("show"); }
+</script>
+</body>
+</html>
